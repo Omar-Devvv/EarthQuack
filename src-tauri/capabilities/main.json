@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "The only window. It may listen for feed events, drag the window by its header and call the five app commands. Nothing else: no filesystem, shell, HTTP or opener access from the webview.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "allow-get-map",
+    "allow-get-snapshot",
+    "allow-set-feed",
+    "allow-refresh-now",
+    "allow-open-event"
+  ]
+}

@@ -1,0 +1,32 @@
+[package]
+name = "earthquack"
+version = "1.0.0"
+description = "Live map of the planet's earthquakes from the USGS feed"
+authors = ["Omar"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "earthquack_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "time", "macros"] }
+# rustls instead of the OS TLS stack: same behaviour on macOS and Windows,
+# no OpenSSL to patch. gzip because the USGS feeds compress ~10x.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+open = "5"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"
