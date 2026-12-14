@@ -162,8 +162,8 @@ export class WorldMap {
   computeRect() {
     const aspect = this.geom ? this.geom.aspect : 1.92;
     const padX = 24;
-    const padTop = 20;
-    const padBottom = 36;
+    const padTop = 16;
+    const padBottom = 56;
     const availW = Math.max(100, this.width - padX * 2);
     const availH = Math.max(100, this.height - padTop - padBottom);
 
@@ -217,13 +217,29 @@ export class WorldMap {
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Land polygons
+    // Land polygons (fill first, then stroke skipping antimeridian wrap jumps)
     ctx.beginPath();
     for (const ring of this.geom.land) {
       traceFlat(ring, true);
     }
     ctx.fillStyle = this.palette.land;
     ctx.fill();
+
+    ctx.beginPath();
+    for (const ring of this.geom.land) {
+      if (ring.length < 4) continue;
+      ctx.moveTo(x + ring[0] * w, y + ring[1] * h);
+      for (let i = 2; i < ring.length; i += 2) {
+        if (Math.abs(ring[i] - ring[i - 2]) > 0.5) {
+          ctx.moveTo(x + ring[i] * w, y + ring[i + 1] * h);
+        } else {
+          ctx.lineTo(x + ring[i] * w, y + ring[i + 1] * h);
+        }
+      }
+      if (Math.abs(ring[0] - ring[ring.length - 2]) <= 0.5) {
+        ctx.lineTo(x + ring[0] * w, y + ring[1] * h);
+      }
+    }
     ctx.strokeStyle = this.palette.coast;
     ctx.lineWidth = 0.8;
     ctx.stroke();

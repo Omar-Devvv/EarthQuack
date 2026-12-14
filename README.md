@@ -2,6 +2,8 @@
 
 A live desktop earthquake map and seismogram for macOS and Windows, built with **Rust** and **Tauri 2**.
 
+![Earthquack desktop preview](design/preview.png)
+
 Earthquack polls the U.S. Geological Survey (USGS) real-time GeoJSON feeds every 60 seconds, validates and projects every earthquake's latitude and longitude into screen space in Rust using the Natural Earth projection, and plots them on a high-DPI world map with a synchronized seismogram drum.
 
 ---

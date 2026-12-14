@@ -70,9 +70,10 @@ fn build() -> Result<MapGeometry, serde_json::Error> {
         };
         for polygon in polygons {
             for ring in polygon {
-                let flat = stitch_ring(ring, &arcs);
-                if flat.len() >= 6 {
-                    land.push(flat);
+                for flat in stitch_ring(ring, &arcs) {
+                    if flat.len() >= 6 {
+                        land.push(flat);
+                    }
                 }
             }
         }
@@ -106,11 +107,13 @@ fn decode_arcs(topo: &Topology) -> Vec<Vec<(f64, f64)>> {
         .collect()
 }
 
-/// Join a ring's arcs into one projected, flattened polyline. A negative index
-/// `!i` means "arc i, walked backwards". Consecutive arcs share an endpoint, so
-/// the first point of every arc after the first is skipped.
-fn stitch_ring(ring: &[i64], arcs: &[Vec<(f64, f64)>]) -> Vec<f32> {
-    let mut out = Vec::new();
+/// Join a ring's arcs into one or more projected, flattened polylines. A
+/// negative index `!i` means "arc i, walked backwards". Consecutive arcs share
+/// an endpoint, so the first point of every arc after the first is skipped.
+/// Rings that cross the ±180° antimeridian (e.g. Chukotka, Fiji) are split
+/// along ±180° into clean east and west rings so fills never streak across the map.
+fn stitch_ring(ring: &[i64], arcs: &[Vec<(f64, f64)>]) -> Vec<Vec<f32>> {
+    let mut pts = Vec::new();
     for (n, &index) in ring.iter().enumerate() {
         let (arc, reversed) = if index >= 0 {
             (&arcs[index as usize], false)
@@ -118,16 +121,88 @@ fn stitch_ring(ring: &[i64], arcs: &[Vec<(f64, f64)>]) -> Vec<f32> {
             (&arcs[!index as usize], true)
         };
         let skip = usize::from(n > 0);
-        let mut push = |&(lon, lat): &(f64, f64)| {
-            let (x, y) = project(lon, lat);
-            out.push(round(x));
-            out.push(round(y));
-        };
         if reversed {
-            arc.iter().rev().skip(skip).for_each(&mut push);
+            pts.extend(arc.iter().rev().skip(skip).copied());
         } else {
-            arc.iter().skip(skip).for_each(&mut push);
+            pts.extend(arc.iter().skip(skip).copied());
         }
+    }
+
+    let crosses = pts.windows(2).any(|w| (w[1].0 - w[0].0).abs() > 180.0);
+    if !crosses {
+        return vec![project_ring(&pts)];
+    }
+
+    // Unwrap longitudes continuously so Eurasia (-9°..+190°) or Fiji (+177°..+182°)
+    // has no ±360° jumps, then clip to each 360° strip that it overlaps.
+    let mut unwrapped = Vec::with_capacity(pts.len());
+    let mut shift = 0.0f64;
+    let mut prev_lon = pts[0].0;
+    let mut min_lon = prev_lon;
+    let mut max_lon = prev_lon;
+    for &(lon, lat) in &pts {
+        let diff = lon - prev_lon;
+        if diff > 180.0 {
+            shift -= 360.0;
+        } else if diff < -180.0 {
+            shift += 360.0;
+        }
+        prev_lon = lon;
+        let u = lon + shift;
+        min_lon = min_lon.min(u);
+        max_lon = max_lon.max(u);
+        unwrapped.push((u, lat));
+    }
+
+    let mut out = Vec::new();
+    let k_min = ((min_lon + 180.0) / 360.0).floor() as i32;
+    let k_max = ((max_lon + 180.0) / 360.0).floor() as i32;
+    for k in k_min..=k_max {
+        let offset = (k as f64) * 360.0;
+        let lo = -180.0 + offset;
+        let hi = 180.0 + offset;
+        let clipped = clip_x_band(&unwrapped, lo, hi);
+        if clipped.len() >= 3 {
+            let shifted: Vec<(f64, f64)> = clipped.into_iter().map(|(x, y)| (x - offset, y)).collect();
+            out.push(project_ring(&shifted));
+        }
+    }
+    out
+}
+
+/// Sutherland-Hodgman clip of a closed polygon to `lo <= x <= hi`.
+fn clip_x_band(pts: &[(f64, f64)], lo: f64, hi: f64) -> Vec<(f64, f64)> {
+    let left = clip_half_plane(pts, |x| x >= lo, lo);
+    clip_half_plane(&left, |x| x <= hi, hi)
+}
+
+fn clip_half_plane(pts: &[(f64, f64)], inside: impl Fn(f64) -> bool, edge: f64) -> Vec<(f64, f64)> {
+    if pts.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(pts.len());
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        let a_in = inside(a.0);
+        let b_in = inside(b.0);
+        if a_in {
+            out.push(a);
+        }
+        if a_in != b_in {
+            let t = ((edge - a.0) / (b.0 - a.0)).clamp(0.0, 1.0);
+            out.push((edge, lerp(a.1, b.1, t)));
+        }
+    }
+    out
+}
+
+fn project_ring(pts: &[(f64, f64)]) -> Vec<f32> {
+    let mut out = Vec::with_capacity(pts.len() * 2);
+    for &(lon, lat) in pts {
+        let (x, y) = project(lon, lat);
+        out.push(round(x));
+        out.push(round(y));
     }
     out
 }
@@ -195,6 +270,9 @@ mod tests {
         assert!(points > 3_000, "points: {points}");
         for ring in &map.land {
             assert!(ring.iter().all(|v| (0.0..=1.0).contains(v)));
+            for pair in ring.chunks_exact(2).collect::<Vec<_>>().windows(2) {
+                assert!((pair[1][0] - pair[0][0]).abs() < 0.5, "antimeridian jump in ring");
+            }
         }
     }
 

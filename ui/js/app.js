@@ -178,7 +178,8 @@ function renderStatus() {
   } else if (phase === "error") {
     dom.status.textContent = "Feed unavailable";
   } else if (checkedAt) {
-    dom.status.textContent = `Live, checked ${formatAgo(checkedAt, state.nowMs)}`;
+    const ago = formatAgo(checkedAt, state.nowMs);
+    dom.status.textContent = `Live, checked ${ago === "Just now" ? "just now" : ago}`;
   } else {
     dom.status.textContent = "Live";
   }
@@ -209,6 +210,7 @@ function renderDetail() {
   if (quake.kind) flags.push(`Event type: ${quake.kind}`);
   if (flags.length > 0) {
     dom.dFlag.textContent = flags.join(", ");
+    dom.dFlag.dataset.level = quake.tsunami ? "red" : quake.alert || "";
     dom.dFlag.hidden = false;
   } else {
     dom.dFlag.hidden = true;

@@ -8,7 +8,23 @@ fn main() {
     let week_bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../test/fixtures/2.5_week.geojson"))
         .expect("2.5_week.geojson fixture");
 
-    let now_ms = 1_797_198_000_000;
+    let now_ms = 1_797_194_400_000;
+
+    if let Some(dir) = std::env::args().nth(1) {
+        let map = geography::map_geometry();
+        let parsed = feed::parse(&day_bytes, now_ms).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(format!("{dir}/map.json"), serde_json::to_string(map).unwrap()).unwrap();
+        let snap = serde_json::json!({
+            "feed": "day",
+            "generated": parsed.generated,
+            "quakes": parsed.quakes,
+            "newIds": []
+        });
+        std::fs::write(format!("{dir}/snapshot.json"), serde_json::to_string(&snap).unwrap()).unwrap();
+        println!("dumped preview data to {dir}");
+        return;
+    }
 
     // 1. One-time geography decode + projection + JSON serialization
     let t0 = Instant::now();

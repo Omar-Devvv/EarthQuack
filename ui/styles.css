@@ -75,7 +75,7 @@
 
   /* Layout */
   --bar-h: 52px;
-  --side-w: 328px;
+  --side-w: 344px;
   --drum-h: 76px;
 }
 
@@ -636,11 +636,12 @@ html.is-mac .bar {
 .count {
   margin: 0;
   font-family: var(--font-cond);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 500;
-  line-height: 28px;
+  line-height: 24px;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .scope {
@@ -715,6 +716,19 @@ html.is-mac .bar {
   margin: 8px 0 0;
   font-size: 12px;
   line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.detail-flag[data-level="green"] {
+  color: var(--status-live);
+}
+
+.detail-flag[data-level="yellow"],
+.detail-flag[data-level="orange"] {
+  color: var(--status-warn);
+}
+
+.detail-flag[data-level="red"] {
   color: var(--accent);
 }
 
@@ -736,6 +750,10 @@ html.is-mac .bar {
   gap: 8px;
   font-size: 12px;
   line-height: 16px;
+}
+
+.facts > div[hidden] {
+  display: none;
 }
 
 .facts dt {
